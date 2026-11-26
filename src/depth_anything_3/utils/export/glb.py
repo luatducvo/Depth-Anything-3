@@ -16,13 +16,21 @@ from __future__ import annotations
 
 import os
 import shutil
+from typing import TYPE_CHECKING
 import numpy as np
-import trimesh
 
 from depth_anything_3.specs import Prediction
 from depth_anything_3.utils.logger import logger
+from depth_anything_3.utils.optional_deps import require_optional
 
 from .depth_vis import export_to_depth_vis
+
+if TYPE_CHECKING:
+    import trimesh
+
+
+def _require_trimesh():
+    return require_optional("trimesh", "glb", "glb")
 
 
 def set_sky_depth(prediction: Prediction, sky_mask: np.ndarray, sky_depth_def: float = 98.0):
@@ -89,6 +97,8 @@ def export_to_glb(
     Returns:
         Path to the exported ``scene.glb`` file.
     """
+    trimesh = _require_trimesh()  # fail early with an actionable error if missing
+
     # 1) Use prediction.processed_images, which is already processed image data
     assert (
         prediction.processed_images is not None
@@ -312,7 +322,7 @@ def _compute_alignment_transform_first_cam_glTF_center_by_points(
 
     # Calculate point cloud center in new coordinate system (use median to resist outliers)
     if points_world.shape[0] > 0:
-        pts_tmp = trimesh.transform_points(points_world, A_no_center)
+        pts_tmp = _require_trimesh().transform_points(points_world, A_no_center)
         center = np.median(pts_tmp, axis=0)
     else:
         center = np.zeros(3, dtype=np.float64)
@@ -352,6 +362,7 @@ def _add_cameras_to_scene(
     if A is None:
         A = np.eye(4, dtype=np.float64)
 
+    trimesh = _require_trimesh()
     for i in range(N):
         H, W = image_sizes[i]
         segs = _camera_frustum_lines(K[i], ext_w2c[i], W, H, scale)  # (8,2,3) world frame

@@ -16,10 +16,10 @@ from typing import Optional
 import numpy as np
 import torch
 from einops import rearrange, repeat
-from plyfile import PlyData, PlyElement
 from torch import Tensor
 
 from depth_anything_3.specs import Gaussians
+from depth_anything_3.utils.optional_deps import require_optional
 
 
 def construct_list_of_attributes(num_rest: int) -> list[str]:
@@ -99,7 +99,8 @@ def export_ply(
     attributes = np.concatenate(attributes, axis=1)
     elements[:] = list(map(tuple, attributes))
     path.parent.mkdir(exist_ok=True, parents=True)
-    PlyData([PlyElement.describe(elements, "vertex")]).write(path)
+    plyfile = require_optional("plyfile", "gs", "gs_ply")
+    plyfile.PlyData([plyfile.PlyElement.describe(elements, "vertex")]).write(path)
 
 
 def inverse_sigmoid(x):

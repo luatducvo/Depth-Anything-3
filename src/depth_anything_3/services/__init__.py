@@ -16,9 +16,17 @@
 Services module for Depth Anything 3.
 """
 
-from depth_anything_3.services.backend import create_app, start_server
-
 __all__ = [
-    start_server,
-    create_app,
+    "start_server",
+    "create_app",
 ]
+
+
+def __getattr__(name):
+    # Lazy import so that `depth_anything_3.services.*` submodules (e.g. input_handlers) can be
+    # imported without the optional `backend` dependencies (fastapi, uvicorn, ...).
+    if name in __all__:
+        from depth_anything_3.services import backend
+
+        return getattr(backend, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

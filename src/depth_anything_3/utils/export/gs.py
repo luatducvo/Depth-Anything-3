@@ -14,13 +14,13 @@
 
 import os
 from typing import Literal, Optional
-import moviepy.editor as mpy
 import torch
 
 from depth_anything_3.model.utils.gs_renderer import run_renderer_in_chunk_w_trj_mode
 from depth_anything_3.specs import Prediction
 from depth_anything_3.utils.gsply_helpers import save_gaussian_ply
 from depth_anything_3.utils.layout_helpers import hcat, vcat
+from depth_anything_3.utils.optional_deps import require_optional
 from depth_anything_3.utils.visualize import vis_depth_map_tensor
 
 VIDEO_QUALITY_MAP = {
@@ -37,6 +37,7 @@ def export_to_gs_ply(
         int
     ] = 1,  # export GS every N views, useful for extremely dense inputs
 ):
+    require_optional("plyfile", "gs", "gs_ply")
     gs_world = prediction.gaussians
     pred_depth = torch.from_numpy(prediction.depth).unsqueeze(-1).to(gs_world.means)  # v h w 1
     idx = 0
@@ -81,6 +82,7 @@ def export_to_gs_video(
     output_name: Optional[str] = None,
     video_quality: Literal["low", "medium", "high"] = "high",
 ) -> None:
+    mpy = require_optional("moviepy.editor", "gs", "gs_video")
     gs_world = prediction.gaussians
     # if target poses are not provided, render the (smooth/interpolate) input poses
     if extrinsics is not None:

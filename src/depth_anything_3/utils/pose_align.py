@@ -15,7 +15,6 @@
 from typing import List
 import numpy as np
 import torch
-from evo.core.trajectory import PosePath3D
 
 from depth_anything_3.utils.geometry import affine_inverse, affine_inverse_np
 
@@ -62,7 +61,33 @@ def batch_align_poses_umeyama(ext_ref: torch.Tensor, ext_est: torch.Tensor):
     return torch.stack(rots), torch.stack(trans), torch.stack(scales)
 
 
-# Dependencies: affine_inverse_np, PosePath3D (maintain consistency with your existing project)
+def _umeyama_sim3(x: np.ndarray, y: np.ndarray):
+    """Least-squares Sim(3) alignment (Umeyama, PAMI 1991) such that y ~= s * R @ x + t.
+
+    Args:
+        x: (N, 3) source points.
+        y: (N, 3) target points.
+    Returns:
+        r (3, 3), t (3,), s (float). Numerically equivalent to `evo.core.geometry.umeyama_alignment`
+        with `with_scale=True`.
+    """
+    n = x.shape[0]
+    mean_x = x.mean(axis=0)
+    mean_y = y.mean(axis=0)
+    xc = x - mean_x
+    yc = y - mean_y
+    sigma_x = (xc**2).sum() / n
+    cov_xy = yc.T @ xc / n
+    u, d, vh = np.linalg.svd(cov_xy)
+    if np.count_nonzero(d > np.finfo(d.dtype).eps) < 2:
+        raise ValueError("Degenerate covariance rank, Umeyama alignment is not possible")
+    s_mat = np.eye(3)
+    if np.linalg.det(u) * np.linalg.det(vh) < 0.0:
+        s_mat[2, 2] = -1.0  # ensure a right-handed coordinate system (Kabsch)
+    r = u @ s_mat @ vh
+    s = float(np.trace(np.diag(d) @ s_mat) / sigma_x)
+    t = mean_y - s * (r @ mean_x)
+    return r, t, s
 
 
 def _to44(ext):
@@ -82,10 +107,8 @@ def _poses_from_ext(ext_ref, ext_est):
 
 
 def _umeyama_sim3_from_paths(pose_ref, pose_est):
-    path_ref = PosePath3D(poses_se3=pose_ref.copy())
-    path_est = PosePath3D(poses_se3=pose_est.copy())
-    r, t, s = path_est.align(path_ref, correct_scale=True)
-    pose_est_aligned = np.stack(path_est.poses_se3)
+    r, t, s = _umeyama_sim3(pose_est[:, :3, 3], pose_ref[:, :3, 3])
+    pose_est_aligned = _apply_sim3_to_poses(pose_est, r, t, s)
     return r, t, s, pose_est_aligned
 
 
@@ -283,10 +306,10 @@ def _rand_rot():
     u1, u2, u3 = np.random.rand(3)
     q = np.array(
         [
-            np.sqrt(1 - u1) * np.sin(2 * np.math.pi * u2),
-            np.sqrt(1 - u1) * np.cos(2 * np.math.pi * u2),
-            np.sqrt(u1) * np.sin(2 * np.math.pi * u3),
-            np.sqrt(u1) * np.cos(2 * np.math.pi * u3),
+            np.sqrt(1 - u1) * np.sin(2 * np.pi * u2),
+            np.sqrt(1 - u1) * np.cos(2 * np.pi * u2),
+            np.sqrt(u1) * np.sin(2 * np.pi * u3),
+            np.sqrt(u1) * np.cos(2 * np.pi * u3),
         ]
     )
     w, x, y, z = q

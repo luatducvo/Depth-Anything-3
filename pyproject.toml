@@ -4,48 +4,56 @@ build-backend = "hatchling.build"
 
 [project]
 name = "depth-anything-3"
-version = "0.0.0"
+dynamic = ["version"]
 description = "Depth Anything 3"
 readme = "README.md"
-requires-python = ">=3.9, <=3.13"
+requires-python = ">=3.10,<3.14"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Your Name" }]
 
+# Core: inference only. torch/torchvision are intentionally unpinned from above so that hosts
+# with a pre-installed torch (Colab, Kaggle, ...) keep theirs. Pick a CUDA build on an empty
+# machine with one of the `cpu` / `cu128` / `cu130` extras (see [tool.uv.sources]).
 dependencies = [
-    "pre-commit",
-    "trimesh",
-    "torch>=2",
-    "torchvision",
-    "einops",
-    "huggingface_hub",
-    "imageio",
-    "numpy<2",
-    "opencv-python",
-    "xformers",
-    "open3d",
-    "fastapi",
-    "uvicorn",
-    "requests",
-    "typer",
-    "pillow",
-    "omegaconf",
-    "evo",
-    "e3nn",
-    "moviepy",
-    "plyfile",
-    "pillow_heif",
-    "safetensors",
-    "uvicorn",
-    "moviepy==1.0.3",
-    "typer>=0.9.0",
-    "pycolmap",
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "numpy>=1.26,<3",
+    "einops>=0.7",
+    "huggingface_hub>=0.25",
+    "safetensors>=0.4",
+    "omegaconf>=2.3",
+    "addict>=2.4",
+    "imageio>=2.31",
+    "matplotlib>=3.8",
+    "scipy>=1.11.2",
+    "tqdm>=4.66",
+    "opencv-python-headless>=4.8",
+    "pillow>=10.1",
+    "typer>=0.9",
+    "requests>=2.28",
 ]
 
 [project.optional-dependencies]
-app = ["gradio>=5", "pillow>=9.0"] # requires that python3>=3.10
-gs = ["gsplat @ git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70"]
-all = ["depth-anything-3[app,gs]"]
+backend = ["fastapi>=0.110", "uvicorn>=0.29", "pydantic>=2", "trimesh>=4.0"]
+glb = ["trimesh>=4.0"]
+gs = [
+    "plyfile",
+    "moviepy>=1.0.3,<2",
+    "e3nn",
+    "gsplat @ git+https://github.com/nerfstudio-project/gsplat.git@0b4dddf04cb687367602c01196913cde6a743d70",
+]
+colmap = ["pycolmap"]
+# Gradio app (frozen on gradio 5; conflicts with `backend`, see [tool.uv] conflicts)
+app = ["gradio>=5,<6", "pillow>=9.0", "pillow_heif", "trimesh>=4.0"]
+bench = ["open3d", "evo", "plyfile", "scikit-learn"]
+xformers = ["xformers"]
+# Torch build selectors (empty-server mode only). Mutually exclusive.
+cpu = ["torch", "torchvision"]
+cu128 = ["torch", "torchvision"]
+cu130 = ["torch", "torchvision"]
 
+[dependency-groups]
+dev = ["pre-commit", "pytest", "httpx"]
 
 [project.scripts]
 da3 = "depth_anything_3.cli:app"
@@ -68,6 +76,51 @@ include = [
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+[tool.uv]
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32'",
+]
+conflicts = [
+    [{ extra = "cpu" }, { extra = "cu128" }, { extra = "cu130" }],
+    [{ extra = "app" }, { extra = "backend" }],
+]
+no-build-isolation-package = ["gsplat"]
+
+# Static metadata for the git-pinned gsplat so `uv lock` does not have to build it
+# (its setup.py needs torch + setuptools at metadata time). Keep in sync with the pinned commit.
+[[tool.uv.dependency-metadata]]
+name = "gsplat"
+version = "1.5.2"
+requires-dist = ["ninja", "numpy", "jaxtyping", "rich>=12", "torch"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-cu130", extra = "cu130" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-cu130", extra = "cu130" },
+]
 
 [tool.mypy]
 plugins = ["jaxtyping.mypy_plugin"]

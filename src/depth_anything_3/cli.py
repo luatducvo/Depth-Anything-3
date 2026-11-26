@@ -22,9 +22,6 @@ from __future__ import annotations
 import os
 import typer
 
-from depth_anything_3.services import start_server
-from depth_anything_3.services.gallery import gallery as gallery_main
-from depth_anything_3.services.inference_service import run_inference
 from depth_anything_3.services.input_handlers import (
     ColmapHandler,
     ImageHandler,
@@ -171,6 +168,8 @@ def auto(
     - Video file (.mp4, .avi, etc.)
     - COLMAP directory (with 'images' and 'sparse' subdirectories)
     """
+    from depth_anything_3.services.inference_service import run_inference
+
     # Detect input type
     input_type = detect_input_type(input_path)
 
@@ -356,6 +355,8 @@ def image(
     feat_vis_fps: int = typer.Option(15, help="[FEAT_VIS] Frame rate for output video"),
 ):
     """Run camera pose and depth estimation on a single image."""
+    from depth_anything_3.services.inference_service import run_inference
+
     # Process input
     image_files = ImageHandler.process(image_path)
 
@@ -435,6 +436,8 @@ def images(
     feat_vis_fps: int = typer.Option(15, help="[FEAT_VIS] Frame rate for output video"),
 ):
     """Run camera pose and depth estimation on a directory of images."""
+    from depth_anything_3.services.inference_service import run_inference
+
     # Process input
     image_files = ImagesHandler.process(images_dir, image_extensions)
 
@@ -519,6 +522,8 @@ def colmap(
     feat_vis_fps: int = typer.Option(15, help="[FEAT_VIS] Frame rate for output video"),
 ):
     """Run pose conditioned depth estimation on COLMAP data."""
+    from depth_anything_3.services.inference_service import run_inference
+
     # Process input
     image_files, extrinsics, intrinsics = ColmapHandler.process(colmap_dir, sparse_subdir)
 
@@ -599,6 +604,8 @@ def video(
     feat_vis_fps: int = typer.Option(15, help="[FEAT_VIS] Frame rate for output video"),
 ):
     """Run depth estimation on video by extracting frames and processing them."""
+    from depth_anything_3.services.inference_service import run_inference
+
     # Handle export directory
     export_dir = InputHandler.handle_export_dir(export_dir, auto_cleanup)
 
@@ -656,6 +663,8 @@ def backend(
     ),
 ):
     """Start model backend service with integrated gallery."""
+    from depth_anything_3.services import start_server
+
     typer.echo("=" * 60)
     typer.echo("🚀 Starting Depth Anything 3 Backend Server")
     typer.echo("=" * 60)
@@ -791,6 +800,7 @@ def gallery(
     open_browser: bool = typer.Option(False, help="Open browser after launch"),
 ):
     """Launch Depth Anything 3 Gallery server"""
+    from depth_anything_3.services.gallery import gallery as gallery_main
 
     # Validate gallery directory
     if not os.path.exists(gallery_dir):
